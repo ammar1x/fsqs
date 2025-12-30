@@ -248,13 +248,27 @@ export async function executeCount(
     }
 
     const filters = filterExprs.length > 0 ? filterParser.parseAll(filterExprs) : [];
-    const query = queryBuilder.buildQuery(
-      firestore,
-      path,
-      filters,
-      options.order,
-      Number.MAX_SAFE_INTEGER
-    );
+
+    // Build query without limit for count
+    let query: admin.firestore.Query = firestore.collection(path);
+    for (const filter of filters) {
+      const fieldPath = filter.field === 'id' ? '__name__' : filter.field;
+      const value = filter.value.type === 'null' ? null : filter.value.value;
+      switch (filter.op) {
+        case 'eq': query = query.where(fieldPath, '==', value); break;
+        case 'notEq': query = query.where(fieldPath, '!=', value); break;
+        case 'lt': query = query.where(fieldPath, '<', value); break;
+        case 'ltEq': query = query.where(fieldPath, '<=', value); break;
+        case 'gt': query = query.where(fieldPath, '>', value); break;
+        case 'gtEq': query = query.where(fieldPath, '>=', value); break;
+        case 'startsWith':
+          if (filter.value.type === 'string') {
+            const prefix = filter.value.value;
+            query = query.where(fieldPath, '>=', prefix).where(fieldPath, '<', prefix + '\uf8ff');
+          }
+          break;
+      }
+    }
 
     const snapshot = await query.count().get();
     console.log(snapshot.data().count);
