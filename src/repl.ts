@@ -16,6 +16,7 @@ import * as output from './output.js';
 import * as config from './config.js';
 import type { Options } from './cli.js';
 import chalk from 'chalk';
+import { stringify as yamlStringify } from 'yaml';
 
 interface State {
   path: string[]; // Path segments
@@ -185,12 +186,27 @@ async function processCommand(state: State, input: string): Promise<boolean> {
         break;
 
       case '.json':
-        state.options.json = true;
+        state.options.format = 'json';
         console.log('Output: JSON');
         break;
 
+      case '.yaml':
+        state.options.format = 'yaml';
+        console.log('Output: YAML');
+        break;
+
+      case '.csv':
+        state.options.format = 'csv';
+        console.log('Output: CSV');
+        break;
+
+      case '.jsonl':
+        state.options.format = 'jsonLines';
+        console.log('Output: JSON Lines');
+        break;
+
       case '.table':
-        state.options.json = false;
+        state.options.format = 'table';
         console.log('Output: Table');
         break;
 
@@ -610,11 +626,21 @@ async function listDocuments(
       console.log(doc.id);
     }
   } else {
-    const format: output.OutputFormat = options.json ? 'json' : 'table';
-    if (format === 'json') {
-      output.renderJson(docs);
-    } else {
-      output.renderTable(docs);
+    switch (options.format) {
+      case 'json':
+        output.renderJson(docs);
+        break;
+      case 'yaml':
+        output.renderYaml(docs);
+        break;
+      case 'csv':
+        output.renderCsv(docs);
+        break;
+      case 'jsonLines':
+        output.renderJsonLines(docs);
+        break;
+      default:
+        output.renderTable(docs);
     }
 
     if (docs.length === options.limit) {
@@ -637,8 +663,7 @@ async function showDocument(
 
   if (snapshot.exists) {
     const doc = snapshotToDocument(snapshot);
-    const format: output.OutputFormat = options.json ? 'json' : 'table';
-    output.renderDocument(doc, format);
+    output.renderDocument(doc, options.format);
   } else {
     console.log(`Document not found: ${docPath}`);
   }
@@ -784,12 +809,16 @@ async function exportToFile(docs: output.Document[], filename: string): Promise<
 
   try {
     let content: string;
+    const objects = docs.map(d => ({ id: d.id, ...d.data }));
+
     if (filename.endsWith('.csv')) {
       content = formatAsCsv(docs);
     } else if (filename.endsWith('.jsonl') || filename.endsWith('.ndjson')) {
-      content = docs.map(d => JSON.stringify({ id: d.id, ...d.data })).join('\n');
+      content = objects.map(d => JSON.stringify(d)).join('\n');
+    } else if (filename.endsWith('.yaml') || filename.endsWith('.yml')) {
+      content = yamlStringify(objects);
     } else {
-      content = JSON.stringify(docs.map(d => ({ id: d.id, ...d.data })), null, 2);
+      content = JSON.stringify(objects, null, 2);
     }
 
     await writeFile(filename, content, 'utf-8');
@@ -876,7 +905,7 @@ async function getCompletions(state: State, line: string): Promise<string[]> {
   const commands = [
     'ls', 'cd', 'cat', 'count', 'pwd', 'help', 'exit', 'quit',
     'export', 'copy', 'bookmark', 'bm', 'go',
-    '.json', '.table', '.limit', '.project', '.database', '.connect'
+    '.json', '.yaml', '.csv', '.jsonl', '.table', '.limit', '.project', '.database', '.connect'
   ];
 
   const parts = line.split(/\s+/);
@@ -1006,9 +1035,12 @@ Bookmarks:
   bookmark del <name>  Delete a bookmark
   go <name>            Jump to a bookmarked path
 
-Output:
+Output formats:
+  .table               Switch to table output (default)
   .json                Switch to JSON output
-  .table               Switch to table output
+  .yaml                Switch to YAML output
+  .csv                 Switch to CSV output
+  .jsonl               Switch to JSON Lines output
   .limit <n>           Set max results
 
 Connection:

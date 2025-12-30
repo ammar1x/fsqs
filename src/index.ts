@@ -17,7 +17,7 @@ async function main() {
     project: config.project,
     database: config.database,
     limit: config.limit,
-    json: config.json,
+    format: config.format,
   });
 
   await program.parseAsync(process.argv);

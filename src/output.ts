@@ -4,6 +4,7 @@
 
 import Table from 'cli-table3';
 import chalk from 'chalk';
+import { stringify as yamlStringify } from 'yaml';
 
 export interface Document {
   id: string;
@@ -11,7 +12,7 @@ export interface Document {
   data: Record<string, any>;
 }
 
-export type OutputFormat = 'table' | 'json' | 'jsonLines' | 'csv';
+export type OutputFormat = 'table' | 'json' | 'jsonLines' | 'csv' | 'yaml';
 
 /**
  * Render a single document (for cat command).
@@ -19,6 +20,8 @@ export type OutputFormat = 'table' | 'json' | 'jsonLines' | 'csv';
 export function renderDocument(doc: Document, format: OutputFormat): void {
   if (format === 'json' || format === 'jsonLines') {
     console.log(colorizeJson(documentToObject(doc)));
+  } else if (format === 'yaml') {
+    console.log(yamlStringify(documentToObject(doc)));
   } else {
     // Pretty print as key: value pairs
     console.log(`${chalk.dim('id:')} ${chalk.yellow(doc.id)}`);
@@ -93,6 +96,14 @@ export function renderJsonLines(docs: Document[]): void {
   for (const doc of docs) {
     console.log(JSON.stringify(documentToObject(doc)));
   }
+}
+
+/**
+ * Render documents as YAML.
+ */
+export function renderYaml(docs: Document[]): void {
+  const objects = docs.map(documentToObject);
+  console.log(yamlStringify(objects));
 }
 
 /**

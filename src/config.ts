@@ -8,11 +8,13 @@ import { join } from 'path';
 import { existsSync } from 'fs';
 import { readFile, writeFile } from 'fs/promises';
 
+export type OutputFormat = 'table' | 'json' | 'yaml' | 'csv' | 'jsonLines';
+
 export interface FqConfig {
   project?: string;
   database?: string;
   limit?: number;
-  json?: boolean;
+  format?: OutputFormat;
   bookmarks?: Record<string, string>; // name -> path
 }
 
@@ -22,7 +24,7 @@ const BOOKMARKS_FILE = join(homedir(), '.fsqs_bookmarks');
 let cachedConfig: FqConfig | null = null;
 
 /**
- * Load config from ~/.fqrc
+ * Load config from ~/.fsqsrc
  */
 export async function loadConfig(): Promise<FqConfig> {
   if (cachedConfig) return cachedConfig;
@@ -55,7 +57,7 @@ export async function loadConfig(): Promise<FqConfig> {
 }
 
 /**
- * Save config to ~/.fqrc
+ * Save config to ~/.fsqsrc
  */
 export async function saveConfig(config: Partial<FqConfig>): Promise<void> {
   const existing = await loadConfig();

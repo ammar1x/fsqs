@@ -15,7 +15,7 @@ export interface Options {
   limit: number;
   order?: string;
   fields?: string[];
-  json: boolean;
+  format: output.OutputFormat;
   idOnly: boolean;
 }
 
@@ -152,11 +152,21 @@ async function listDocuments(
       console.log(doc.id);
     }
   } else {
-    const format: output.OutputFormat = options.json ? 'json' : 'table';
-    if (format === 'json') {
-      output.renderJson(docs);
-    } else {
-      output.renderTable(docs);
+    switch (options.format) {
+      case 'json':
+        output.renderJson(docs);
+        break;
+      case 'yaml':
+        output.renderYaml(docs);
+        break;
+      case 'csv':
+        output.renderCsv(docs);
+        break;
+      case 'jsonLines':
+        output.renderJsonLines(docs);
+        break;
+      default:
+        output.renderTable(docs);
     }
 
     if (docs.length === options.limit) {
@@ -206,8 +216,7 @@ export async function executeCat(path: string, options: Options): Promise<void> 
 
     if (snapshot.exists) {
       const doc = snapshotToDocument(snapshot);
-      const format: output.OutputFormat = options.json ? 'json' : 'table';
-      output.renderDocument(doc, format);
+      output.renderDocument(doc, options.format);
     } else {
       console.log(`Document not found: ${path}`);
     }
@@ -259,7 +268,7 @@ export interface ConfigDefaults {
   project?: string;
   database?: string;
   limit?: number;
-  json?: boolean;
+  format?: output.OutputFormat;
 }
 
 /**
@@ -280,7 +289,10 @@ export function createProgram(replRunner?: (opts: Options) => Promise<void>, def
     .option('-n, --limit <number>', 'Max results', String(defaults?.limit || 10))
     .option('-o, --order <spec>', 'Order by field (e.g., "name" or "age:desc")')
     .option('-f, --fields <fields>', 'Fields to show (comma-separated)')
-    .option('-j, --json', 'Output as JSON', defaults?.json || false)
+    .option('-j, --json', 'Output as JSON')
+    .option('-y, --yaml', 'Output as YAML')
+    .option('--csv', 'Output as CSV')
+    .option('--jsonl', 'Output as JSON Lines (one object per line)')
     .option('-i, --id-only', 'Show only document IDs', false)
     .action(async () => {
       // No subcommand = REPL mode
@@ -332,13 +344,20 @@ export function createProgram(replRunner?: (opts: Options) => Promise<void>, def
  * Parse options from commander into our Options type.
  */
 function parseOptions(opts: any): Options {
+  // Determine output format from flags
+  let format: output.OutputFormat = 'table';
+  if (opts.json) format = 'json';
+  else if (opts.yaml) format = 'yaml';
+  else if (opts.csv) format = 'csv';
+  else if (opts.jsonl) format = 'jsonLines';
+
   return {
     project: opts.project,
     database: opts.database,
     limit: parseInt(opts.limit, 10),
     order: opts.order,
     fields: opts.fields ? opts.fields.split(',').map((f: string) => f.trim()) : undefined,
-    json: opts.json,
+    format,
     idOnly: opts.idOnly,
   };
 }
