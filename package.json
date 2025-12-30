@@ -30,7 +30,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": ""
+    "url": "git+https://github.com/ammar1x/fsqs.git"
+  },
+  "homepage": "https://github.com/ammar1x/fsqs#readme",
+  "bugs": {
+    "url": "https://github.com/ammar1x/fsqs/issues"
   },
   "engines": {
     "node": ">=18"
