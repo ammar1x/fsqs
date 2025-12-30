@@ -1,0 +1,48 @@
+{
+  "name": "fsqs",
+  "version": "0.1.0",
+  "description": "Firestore Query - navigate and query Firestore like a filesystem",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "bin": {
+    "fsqs": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "prepublishOnly": "npm run build",
+    "start": "node dist/cli.js",
+    "dev": "bun --watch src/index.ts"
+  },
+  "keywords": [
+    "firestore",
+    "cli",
+    "gcp",
+    "google-cloud",
+    "query",
+    "firebase"
+  ],
+  "author": "",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": ""
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "firebase-admin": "^12.0.0",
+    "commander": "^11.1.0",
+    "cli-table3": "^0.6.3",
+    "chalk": "^5.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "typescript": "^5.3.0"
+  }
+}
