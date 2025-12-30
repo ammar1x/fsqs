@@ -10,11 +10,20 @@ import { readFile, writeFile } from 'fs/promises';
 
 export type OutputFormat = 'table' | 'json' | 'yaml' | 'csv' | 'jsonLines';
 
+export interface Profile {
+  project?: string;
+  database?: string;
+  limit?: number;
+  format?: OutputFormat;
+}
+
 export interface FqConfig {
   project?: string;
   database?: string;
   limit?: number;
   format?: OutputFormat;
+  profiles?: Record<string, Profile>;
+  defaultProfile?: string;
   bookmarks?: Record<string, string>; // name -> path
 }
 
@@ -54,6 +63,37 @@ export async function loadConfig(): Promise<FqConfig> {
 
   cachedConfig = config;
   return config;
+}
+
+/**
+ * Load config with a specific profile applied.
+ * Profile settings override base config settings.
+ */
+export async function loadConfigWithProfile(profileName?: string): Promise<FqConfig> {
+  const config = await loadConfig();
+
+  // Determine which profile to use
+  const name = profileName || config.defaultProfile;
+  if (!name || !config.profiles?.[name]) {
+    return config;
+  }
+
+  const profile = config.profiles[name];
+  return {
+    ...config,
+    project: profile.project ?? config.project,
+    database: profile.database ?? config.database,
+    limit: profile.limit ?? config.limit,
+    format: profile.format ?? config.format,
+  };
+}
+
+/**
+ * Get list of available profile names.
+ */
+export async function getProfileNames(): Promise<string[]> {
+  const config = await loadConfig();
+  return Object.keys(config.profiles || {});
 }
 
 /**

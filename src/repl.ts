@@ -224,6 +224,27 @@ async function processCommand(state: State, input: string): Promise<boolean> {
         }
         break;
 
+      case '.profile':
+        if (args.length === 0) {
+          const profiles = await config.getProfileNames();
+          if (profiles.length === 0) {
+            console.log('No profiles configured. Add profiles to ~/.fsqsrc');
+          } else {
+            console.log('Available profiles:', profiles.join(', '));
+          }
+        } else {
+          const profileConfig = await config.loadConfigWithProfile(args[0]);
+          if (profileConfig.project) state.options.project = profileConfig.project;
+          if (profileConfig.database) state.options.database = profileConfig.database;
+          if (profileConfig.limit) state.options.limit = profileConfig.limit;
+          if (profileConfig.format) state.options.format = profileConfig.format;
+          state.path = [];
+          state.firestore = createFirestore(state.options);
+          console.log(`Switched to profile: ${args[0]}`);
+          printConnectionInfo(state);
+        }
+        break;
+
       case '.project':
         if (args.length === 0) {
           console.log(`Current project: ${state.options.project || '(default from gcloud)'}`);
@@ -919,7 +940,7 @@ async function getCompletions(state: State, line: string): Promise<string[]> {
   const commands = [
     'ls', 'cd', 'cat', 'count', 'pwd', 'help', 'exit', 'quit',
     'export', 'copy', 'bookmark', 'bm', 'go',
-    '.json', '.yaml', '.csv', '.jsonl', '.table', '.limit', '.project', '.database', '.connect'
+    '.json', '.yaml', '.csv', '.jsonl', '.table', '.limit', '.profile', '.project', '.database', '.connect'
   ];
 
   const parts = line.split(/\s+/);
@@ -1058,6 +1079,8 @@ Output formats:
   .limit <n>           Set max results
 
 Connection:
+  .profile             List available profiles
+  .profile <name>      Switch to a named profile from ~/.fsqsrc
   .project <id>        Switch to a different GCP project
   .database <id>       Switch to a different Firestore database
   .connect             Show current connection info

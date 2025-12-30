@@ -298,6 +298,7 @@ export function createProgram(replRunner?: (opts: Options) => Promise<void>, def
 
   // Global options (with config file defaults)
   program
+    .option('--profile <name>', 'Use named profile from config file')
     .option('-p, --project <id>', 'GCP project ID', defaults?.project)
     .option('-d, --database <id>', 'Firestore database ID', defaults?.database || '(default)')
     .option('-n, --limit <number>', 'Max results', String(defaults?.limit || 10))
