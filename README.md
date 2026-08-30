@@ -38,6 +38,12 @@ fsqs cat users/abc123
 
 # Count documents
 fsqs count users status=active
+
+# Write output to file (creates parent directories)
+fsqs ls users --json -O output/users.json
+fsqs ls users --yaml -O data/users.yaml
+fsqs cat users/abc123 --json -O backups/user.json
+fsqs ls users status=active --csv -O exports/active_users.csv
 ```
 
 ### 2. REPL Mode (Interactive Shell)
@@ -130,6 +136,7 @@ fsqs ls users --jsonl            # JSON Lines (one object per line)
 | `--csv` | Output as CSV |
 | `--jsonl` | Output as JSON Lines |
 | `-i, --id-only` | Show only document IDs |
+| `-O, --output <file>` | Write output to file (creates parent directories) |
 
 ## REPL Reference
 
