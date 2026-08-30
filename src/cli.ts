@@ -5,6 +5,8 @@
 import { Command, Option } from 'commander';
 import admin from 'firebase-admin';
 import type { Firestore } from 'firebase-admin/firestore';
+import { mkdir, writeFile } from 'fs/promises';
+import { dirname } from 'path';
 import * as filterParser from './filter.js';
 import * as queryBuilder from './query.js';
 import * as output from './output.js';
@@ -17,6 +19,7 @@ export interface Options {
   fields?: string[];
   format: output.OutputFormat;
   idOnly: boolean;
+  outputFile?: string;
 }
 
 /**
@@ -43,6 +46,17 @@ export function createFirestore(options: Options): Firestore {
 function isCollectionPath(path: string): boolean {
   const segments = path.split('/').filter(s => s.length > 0);
   return segments.length % 2 === 1;
+}
+
+/**
+ * Write output to file, creating parent directories if needed.
+ */
+async function writeToFile(filePath: string, content: string): Promise<void> {
+  const dir = dirname(filePath);
+  if (dir !== '.') {
+    await mkdir(dir, { recursive: true });
+  }
+  await writeFile(filePath, content, 'utf-8');
 }
 
 /**
@@ -92,26 +106,35 @@ function convertValues(obj: any): any {
 
 /**
  * List collections at root or under a document.
+ * Returns formatted output string if options.outputFile is set, otherwise prints to console.
  */
 async function listCollections(
   firestore: Firestore,
-  documentPath?: string
+  documentPath?: string,
+  options?: Options
 ): Promise<void> {
   const collections = documentPath
     ? await firestore.doc(documentPath).listCollections()
     : await firestore.listCollections();
 
+  let outputContent = '';
+
   if (collections.length === 0) {
-    console.log('(no collections)');
+    outputContent = '(no collections)';
   } else {
-    for (const collection of collections) {
-      console.log(`${collection.id}/`);
-    }
+    outputContent = collections.map(c => `${c.id}/`).join('\n');
+  }
+
+  if (options?.outputFile) {
+    await writeToFile(options.outputFile, outputContent);
+  } else {
+    console.log(outputContent);
   }
 }
 
 /**
  * List documents in a collection with optional filters.
+ * Returns formatted output string if options.outputFile is set, otherwise prints to console.
  */
 async function listDocuments(
   firestore: Firestore,
@@ -144,34 +167,40 @@ async function listDocuments(
     });
   }
 
+  let outputContent = '';
+
   if (docs.length === 0) {
-    console.log('(no documents)');
+    outputContent = '(no documents)';
   } else if (options.idOnly) {
     // ID-only mode: just print document IDs
-    for (const doc of docs) {
-      console.log(doc.id);
-    }
+    outputContent = docs.map(doc => doc.id).join('\n');
   } else {
     switch (options.format) {
       case 'json':
-        output.renderJson(docs);
+        outputContent = output.formatJson(docs);
         break;
       case 'yaml':
-        output.renderYaml(docs);
+        outputContent = output.formatYaml(docs);
         break;
       case 'csv':
-        output.renderCsv(docs);
+        outputContent = output.formatCsv(docs);
         break;
       case 'jsonLines':
-        output.renderJsonLines(docs);
+        outputContent = output.formatJsonLines(docs);
         break;
       default:
-        output.renderTable(docs);
+        outputContent = output.formatTable(docs);
     }
 
     if (docs.length === options.limit) {
-      console.error(`(${docs.length} shown - use -n to see more)`);
+      outputContent += `\n(${docs.length} shown - use -n to see more)`;
     }
+  }
+
+  if (options.outputFile) {
+    await writeToFile(options.outputFile, outputContent);
+  } else {
+    console.log(outputContent);
   }
 
   return docs;
@@ -190,13 +219,13 @@ export async function executeLs(
   try {
     if (!path) {
       // List root collections
-      await listCollections(firestore);
+      await listCollections(firestore, undefined, options);
     } else if (isCollectionPath(path)) {
       // List documents in a collection
       await listDocuments(firestore, path, filterExprs, options);
     } else {
       // It's a document path - list its subcollections
-      await listCollections(firestore, path);
+      await listCollections(firestore, path, options);
     }
   } catch (error: any) {
     console.error(`Error: ${error.message}`);
@@ -216,9 +245,20 @@ export async function executeCat(path: string, options: Options): Promise<void> 
 
     if (snapshot.exists) {
       const doc = snapshotToDocument(snapshot);
-      output.renderDocument(doc, options.format);
+      const outputContent = output.formatDocument(doc, options.format);
+      
+      if (options.outputFile) {
+        await writeToFile(options.outputFile, outputContent);
+      } else {
+        console.log(outputContent);
+      }
     } else {
-      console.log(`Document not found: ${path}`);
+      const msg = `Document not found: ${path}`;
+      if (options.outputFile) {
+        await writeToFile(options.outputFile, msg);
+      } else {
+        console.log(msg);
+      }
     }
   } catch (error: any) {
     console.error(`Error: ${error.message}`);
@@ -309,6 +349,7 @@ export function createProgram(replRunner?: (opts: Options) => Promise<void>, def
     .option('--csv', 'Output as CSV')
     .option('--jsonl', 'Output as JSON Lines (one object per line)')
     .option('-i, --id-only', 'Show only document IDs', false)
+    .option('-O, --output <file>', 'Write output to file (creates parent directories)')
     .action(async () => {
       // No subcommand = REPL mode
       if (replRunner) {
@@ -374,5 +415,6 @@ function parseOptions(opts: any): Options {
     fields: opts.fields ? opts.fields.split(',').map((f: string) => f.trim()) : undefined,
     format,
     idOnly: opts.idOnly,
+    outputFile: opts.output,
   };
 }

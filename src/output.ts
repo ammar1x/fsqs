@@ -15,32 +15,40 @@ export interface Document {
 export type OutputFormat = 'table' | 'json' | 'jsonLines' | 'csv' | 'yaml';
 
 /**
- * Render a single document (for cat command).
+ * Format a single document (for cat command) as a string.
  */
-export function renderDocument(doc: Document, format: OutputFormat): void {
+export function formatDocument(doc: Document, format: OutputFormat): string {
   if (format === 'json' || format === 'jsonLines') {
-    console.log(colorizeJson(documentToObject(doc)));
+    return colorizeJson(documentToObject(doc));
   } else if (format === 'yaml') {
-    console.log(yamlStringify(documentToObject(doc)));
+    return yamlStringify(documentToObject(doc));
   } else {
     // Pretty print as key: value pairs
-    console.log(`${chalk.dim('id:')} ${chalk.yellow(doc.id)}`);
-    console.log(`${chalk.dim('path:')} ${chalk.gray(doc.path)}`);
-    console.log(chalk.dim('---'));
+    const lines: string[] = [];
+    lines.push(`${chalk.dim('id:')} ${chalk.yellow(doc.id)}`);
+    lines.push(`${chalk.dim('path:')} ${chalk.gray(doc.path)}`);
+    lines.push(chalk.dim('---'));
     const entries = Object.entries(doc.data).sort(([a], [b]) => a.localeCompare(b));
     for (const [key, value] of entries) {
-      console.log(`${chalk.cyan(key)}: ${colorizeValue(value)}`);
+      lines.push(`${chalk.cyan(key)}: ${colorizeValue(value)}`);
     }
+    return lines.join('\n');
   }
 }
 
 /**
- * Render documents as a table.
+ * Render a single document (for cat command).
  */
-export function renderTable(docs: Document[]): void {
+export function renderDocument(doc: Document, format: OutputFormat): void {
+  console.log(formatDocument(doc, format));
+}
+
+/**
+ * Format documents as a table string.
+ */
+export function formatTable(docs: Document[]): string {
   if (docs.length === 0) {
-    console.log('(no documents)');
-    return;
+    return '(no documents)';
   }
 
   // Collect all field names
@@ -78,39 +86,65 @@ export function renderTable(docs: Document[]): void {
     table.push(row);
   }
 
-  console.log(table.toString());
+  return table.toString();
+}
+
+/**
+ * Render documents as a table.
+ */
+export function renderTable(docs: Document[]): void {
+  console.log(formatTable(docs));
+}
+
+/**
+ * Format documents as JSON array string.
+ */
+export function formatJson(docs: Document[]): string {
+  const objects = docs.map(documentToObject);
+  return colorizeJson(objects);
 }
 
 /**
  * Render documents as JSON array.
  */
 export function renderJson(docs: Document[]): void {
-  const objects = docs.map(documentToObject);
-  console.log(colorizeJson(objects));
+  console.log(formatJson(docs));
+}
+
+/**
+ * Format documents as JSON Lines string (one JSON object per line).
+ */
+export function formatJsonLines(docs: Document[]): string {
+  return docs.map(doc => JSON.stringify(documentToObject(doc))).join('\n');
 }
 
 /**
  * Render documents as JSON Lines (one JSON object per line).
  */
 export function renderJsonLines(docs: Document[]): void {
-  for (const doc of docs) {
-    console.log(JSON.stringify(documentToObject(doc)));
-  }
+  console.log(formatJsonLines(docs));
+}
+
+/**
+ * Format documents as YAML string.
+ */
+export function formatYaml(docs: Document[]): string {
+  const objects = docs.map(documentToObject);
+  return yamlStringify(objects);
 }
 
 /**
  * Render documents as YAML.
  */
 export function renderYaml(docs: Document[]): void {
-  const objects = docs.map(documentToObject);
-  console.log(yamlStringify(objects));
+  console.log(formatYaml(docs));
 }
 
 /**
- * Render documents as CSV.
+ * Format documents as CSV string.
  */
-export function renderCsv(docs: Document[]): void {
-  if (docs.length === 0) return;
+export function formatCsv(docs: Document[]): string {
+  if (docs.length === 0) return '';
 
   // Collect all field names
   const allFields = new Set<string>();
@@ -122,8 +156,9 @@ export function renderCsv(docs: Document[]): void {
   const fields = Array.from(allFields).sort();
   const columns = ['id', ...fields];
 
+  const lines: string[] = [];
   // Print header
-  console.log(columns.map(escapeCsv).join(','));
+  lines.push(columns.map(escapeCsv).join(','));
 
   // Print rows
   for (const doc of docs) {
@@ -136,8 +171,17 @@ export function renderCsv(docs: Document[]): void {
         row.push(value !== undefined ? escapeCsv(formatValue(value)) : '');
       }
     }
-    console.log(row.join(','));
+    lines.push(row.join(','));
   }
+
+  return lines.join('\n');
+}
+
+/**
+ * Render documents as CSV.
+ */
+export function renderCsv(docs: Document[]): void {
+  console.log(formatCsv(docs));
 }
 
 /**
